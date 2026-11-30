@@ -78,3 +78,11 @@ button:disabled, select:disabled, input:disabled { opacity: 0.5; cursor: not-all
 .book-form h2 { margin: 0; font-size: 1.15rem; }
 .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .actions { display: flex; gap: 8px; }
+
+.tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 0; }
+.tag { font-size: 0.8rem; background: #eef2ff; color: #3730a3; padding: 2px 8px; border-radius: 999px; }
+.pager { display: flex; justify-content: space-between; align-items: center; }
+.author-form { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.author-list { list-style: none; padding: 0; }
+.author-list li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; }
+.error ul { margin: 4px 0 0; padding-left: 18px; }

@@ -1,19 +1,26 @@
 import { GENRES } from '../api/books.js';
 
-export default function Filters({ filters, onChange }) {
+export default function Filters({ filters, authors, onChange }) {
   const update = (field) => (event) => onChange({ ...filters, [field]: event.target.value });
 
   return (
     <section className="card filters">
       <label>
         Search
-        <input type="search" placeholder="Title or author…" value={filters.q} onChange={update('q')} />
+        <input type="search" placeholder="Title…" value={filters.q} onChange={update('q')} />
       </label>
       <label>
         Genre
         <select value={filters.genre} onChange={update('genre')}>
           <option value="">All genres</option>
           {GENRES.map((g) => <option key={g} value={g}>{g}</option>)}
+        </select>
+      </label>
+      <label>
+        Author
+        <select value={filters.author} onChange={update('author')}>
+          <option value="">All authors</option>
+          {authors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
       </label>
       <label>
@@ -27,9 +34,8 @@ export default function Filters({ filters, onChange }) {
       <label>
         Sort by
         <select value={filters.sort} onChange={update('sort')}>
-          <option value="">Added (id)</option>
+          <option value="">Date added</option>
           <option value="title">Title</option>
-          <option value="author">Author</option>
           <option value="year">Year</option>
           <option value="rating">Rating</option>
         </select>
