@@ -58,6 +58,75 @@ app.use(cors({ origin: CLIENT_ORIGIN }));
 // To read JSON bodies, BEFORE THE ROUTES
 app.use(express.json());
 
+
+// ---------- AUTHORS ----------
+const AUTHOR_FIELDS = ['name', 'born'];
+
+// GET /api/authors - all authors sorted by name
+app.get('/api/authors', async (req, res) => {
+  const authors = await Author.find().sort({ name: 1 });
+  return res.status(200).json(authors);
+});
+
+// GET /api/authors/:id - one author
+app.get('/api/authors/:id', async (req, res) => {
+  if (!isValidId(req.params.id)) {
+    return sendError(res, 400, `"${req.params.id}" is not a valid id`);
+  }
+  const author = await Author.findById(req.params.id);
+  if (!author) {
+    return sendError(res, 404, `Author with id ${req.params.id} not found`);
+  }
+  return res.status(200).json(author);
+});
+
+// POST /api/authors - create an author
+app.post('/api/authors', async (req, res) => {
+  try {
+    const author = new Author(pickFields(req.body, AUTHOR_FIELDS));
+    await author.save();
+    res.location(`/api/authors/${author.id}`);
+    return res.status(201).json(author);
+  } catch (err) {
+    return handleDbError(res, err);
+  }
+});
+
+// PATCH /api/authors/:id - change only the fields sent (find -> change -> save)
+app.patch('/api/authors/:id', async (req, res) => {
+  if (!isValidId(req.params.id)) {
+    return sendError(res, 400, `"${req.params.id}" is not a valid id`);
+  }
+  try {
+    const author = await Author.findById(req.params.id);
+    if (!author) {
+      return sendError(res, 404, `Author with id ${req.params.id} not found`);
+    }
+    author.set(pickFields(req.body, AUTHOR_FIELDS));
+    await author.save();
+    return res.status(200).json(author);
+  } catch (err) {
+    return handleDbError(res, err);
+  }
+});
+
+// DELETE /api/authors/:id - only an author who has no books
+app.delete('/api/authors/:id', async (req, res) => {
+  if (!isValidId(req.params.id)) {
+    return sendError(res, 400, `"${req.params.id}" is not a valid id`);
+  }
+  const author = await Author.findById(req.params.id);
+  if (!author) {
+    return sendError(res, 404, `Author with id ${req.params.id} not found`);
+  }
+  // MongoDB does not protect references, so we check ourselves
+  const bookCount = await Book.countDocuments({ author: author._id });
+  if (bookCount > 0) {
+    return sendError(res, 409, `Cannot delete ${author.name}: they still have ${bookCount} book(s)`);
+  }
+  await author.deleteOne();
+  return res.status(204).end();
+});
 // GET /api/books - list with query options
 app.get('/api/books', async (req, res) => {
   const parsed = parseListQuery(req.query);
