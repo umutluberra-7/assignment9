@@ -38,8 +38,8 @@ export default function App() {
           sort: filters.sort,
           order: filters.sort ? filters.order : '',
         };
-        const data = await getBooks(params, controller.signal);
-        setBooks(data);
+        const { books: list } = await getBooks(params, controller.signal);
+        setBooks(list);
         setLoading(false);
       } catch (err) {
         if (err.name === 'AbortError') return; // a newer request replaced this one

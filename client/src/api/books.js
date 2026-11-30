@@ -1,43 +1,12 @@
-// Every request to the server goes through this module.
-// Components never build URLs or call fetch themselves.
+import { send, request, toQueryString } from './request.js';
 
-const BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
-
-// Shared helper: Content-Type only when there is a body, checks response.ok,
-// turns the server's { error } into an Error, and returns null for 204.
-async function request(path, { method = 'GET', body, signal } = {}) {
-  const options = { method, signal };
-  if (body !== undefined) {
-    options.headers = { 'Content-Type': 'application/json' };
-    options.body = JSON.stringify(body);
-  }
-
-  const response = await fetch(`${BASE_URL}${path}`, options);
-
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    throw new Error(data.error ?? `Request failed with HTTP ${response.status}`);
-  }
-  if (response.status === 204) {
-    return null;
-  }
-  return response.json();
+// Returns { books, total }: total comes from the X-Total-Count header
+export async function getBooks(params = {}, signal) {
+  const response = await send(`/api/books${toQueryString(params)}`, { signal });
+  const books = await response.json();
+  const total = Number(response.headers.get('X-Total-Count') ?? books.length);
+  return { books, total };
 }
-
-// Builds "?genre=fiction&q=..." safely with encoding; empty values are skipped
-function toQueryString(params) {
-  const search = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && value !== '') {
-      search.set(key, String(value));
-    }
-  });
-  const text = search.toString();
-  return text ? `?${text}` : '';
-}
-
-export const getBooks = (params = {}, signal) =>
-  request(`/api/books${toQueryString(params)}`, { signal });
 
 export const createBook = (book) =>
   request('/api/books', { method: 'POST', body: book });

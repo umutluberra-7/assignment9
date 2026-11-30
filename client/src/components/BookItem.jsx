@@ -3,7 +3,7 @@ export default function BookItem({ book, busy, onToggleRead, onRate, onEdit, onD
     <li className="book">
       <div>
         <h3>{book.title} {book.read && '✓'}</h3>
-        <p className="muted">{book.author} · {book.year} · {book.genre}</p>
+        <p className="muted">{book.author?.name ?? 'Unknown author'} · {book.year} · {book.genre}</p>
       </div>
       <div className="book-controls">
         <label className="checkbox">
