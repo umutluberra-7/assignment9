@@ -14,6 +14,37 @@ const app = express();
 
 // All errors have the shape { error: "message" }
 const sendError = (res, status, message) => res.status(status).json({ error: message });
+// A malformed id is a 400, a well-formed id that matches nothing is a 404.
+// isObjectIdOrHexString accepts only ObjectIds or 24-character hex strings
+// (isValidObjectId would also accept any 12-character string).
+const isValidId = (id) => mongoose.isObjectIdOrHexString(id);
+
+// Copy only the allowed fields that are present in the body (id is never copied)
+const pickFields = (body, fields) => {
+  const source = body && typeof body === 'object' ? body : {};
+  return Object.fromEntries(
+    fields.filter((field) => field in source).map((field) => [field, source[field]])
+  );
+};
+
+// ONE helper that translates database errors into HTTP answers.
+// Anything it does not recognise is re-thrown -> error middleware -> 500.
+const handleDbError = (res, err) => {
+  if (err.name === 'ValidationError') {
+    return res.status(400).json({
+      error: 'Validation failed',
+      details: Object.values(err.errors).map((e) => e.message),
+    });
+  }
+  if (err.name === 'CastError') {
+    return sendError(res, 400, `Invalid value for ${err.path}`);
+  }
+  if (err.code === 11000) {
+    const fields = Object.keys(err.keyValue ?? {}).join(' and ');
+    return sendError(res, 409, `A record with the same ${fields} already exists`);
+  }
+  throw err;
+};
 
 // write every request to terminal
 app.use((req, res, next) => {
