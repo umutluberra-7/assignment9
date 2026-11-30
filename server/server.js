@@ -3,8 +3,7 @@ import cors from 'cors';
 import mongoose from 'mongoose'; // NEW
 import { Author } from './models/Author.js'; // NEW
 import { Book, GENRES } from './models/Book.js';
-import { getBookById, addBook, isDuplicate, replaceBook, removeBook, queryBooks, getStats } from './booksStore.js';
-import { parseId, validateBook, pickPatchFields, parseListQuery } from './validate.js';
+
 
 const PORT = process.env.PORT ?? 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173';
@@ -304,10 +303,32 @@ app.delete('/api/books/:id', async (req, res) => {
   }
   return res.status(204).end(); // 204: status only, no body
 });
-// GET /api/stats - computed from current data on every request
+// GET /api/stats - computed by the database on every request ($group)
 app.get('/api/stats', async (req, res) => {
-  const stats = await getStats();
-  return res.status(200).json(stats);
+  const [totalsResult, genreResult] = await Promise.all([
+    Book.aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          read: { $sum: { $cond: ['$read', 1, 0] } },
+          averageRating: { $avg: '$rating' }, // $avg ignores null ratings
+        },
+      },
+    ]),
+    Book.aggregate([
+      { $group: { _id: '$genre', count: { $sum: 1 } } },
+      { $sort: { _id: 1 } },
+    ]),
+  ]);
+  const totals = totalsResult[0] ?? { total: 0, read: 0, averageRating: null };
+  return res.status(200).json({
+    total: totals.total,
+    read: totals.read,
+    unread: totals.total - totals.read,
+    averageRating: totals.averageRating === null ? null : Math.round(totals.averageRating * 10) / 10,
+    byGenre: Object.fromEntries(genreResult.map((g) => [g._id, g.count])),
+  });
 });
 
 // Demonstration route: throws inside an async handler.
