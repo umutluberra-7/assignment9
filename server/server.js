@@ -1,10 +1,14 @@
 import express from 'express';
 import cors from 'cors';
+import mongoose from 'mongoose'; // NEW
+import { Author } from './models/Author.js'; // NEW
+import { Book } from './models/Book.js'; // NEW
 import { getBookById, addBook, isDuplicate, replaceBook, removeBook, queryBooks, getStats } from './booksStore.js';
 import { parseId, validateBook, pickPatchFields, parseListQuery } from './validate.js';
 
 const PORT = process.env.PORT ?? 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173';
+const MONGODB_URI = process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/readinglist'; // NEW
 
 const app = express();
 
@@ -89,6 +93,7 @@ app.put('/api/books/:id', async (req, res) => {
   const updated = await replaceBook(id, data);
   return res.status(200).json(updated);
 });
+
 // PATCH /api/books/:id - change only the fields sent
 app.patch('/api/books/:id', async (req, res) => {
   const idResult = parseId(req.params.id);
@@ -125,6 +130,7 @@ app.patch('/api/books/:id', async (req, res) => {
   const updated = await replaceBook(id, data);
   return res.status(200).json(updated);
 });
+
 // DELETE /api/books/:id - delete a book
 app.delete('/api/books/:id', async (req, res) => {
   const idResult = parseId(req.params.id);
@@ -142,10 +148,10 @@ app.delete('/api/books/:id', async (req, res) => {
 app.get('/api/stats', async (req, res) => {
   const stats = await getStats();
   return res.status(200).json(stats);
-}); 
+});
+
 // Demonstration route: throws inside an async handler.
 // Express 5 forwards the rejected promise to the error middleware -> 500.
-// Kept on purpose and documented in the README.
 app.get('/api/crash', async (req, res) => {
   throw new Error('Deliberate crash to test the error-handling middleware');
 });
@@ -168,6 +174,17 @@ app.use((err, req, res, next) => {
   console.error(err);
   return sendError(res, 500, 'Something went wrong');
 });
+
+// NEW: connect to MongoDB BEFORE listening; exit if the database is not reachable
+try {
+  await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 3000 });
+  await Promise.all([Author.init(), Book.init()]); // indexes ready before requests
+  console.log(`Connected to MongoDB at ${MONGODB_URI}`);
+} catch (err) {
+  console.error(`Could not connect to MongoDB at ${MONGODB_URI}: ${err.message}`);
+  process.exit(1);
+}
+
 app.listen(PORT, () => {
   console.log(`API running on http://localhost:${PORT} (allowed origin: ${CLIENT_ORIGIN})`);
 });
