@@ -185,69 +185,58 @@ app.post('/api/books', async (req, res) => {
   }
 });
 
-// PUT /api/books/:id - replace a book with a complete body
+// PUT /api/books/:id - replace a book with a complete body (find -> change -> save)
 app.put('/api/books/:id', async (req, res) => {
-  const idResult = parseId(req.params.id);
-  if (!idResult.ok) {
-    return sendError(res, 400, idResult.error);
+  if (!isValidId(req.params.id)) {
+    return sendError(res, 400, `"${req.params.id}" is not a valid id`);
   }
-  const id = idResult.value;
-
-  const existing = await getBookById(id);
-  if (!existing) {
-    return sendError(res, 404, `Book with id ${id} not found`);
+  try {
+    const book = await Book.findById(req.params.id);
+    if (!book) {
+      return sendError(res, 404, `Book with id ${req.params.id} not found`);
+    }
+    const data = pickFields(req.body, BOOK_FIELDS);
+    const authorError = await checkAuthorExists(data.author);
+    if (authorError) {
+      return sendError(res, 400, authorError);
+    }
+    // Complete body: optional fields that are omitted go back to their defaults
+    book.set({ genre: 'other', read: false, rating: null, tags: [], ...data });
+    // Required fields that are missing are cleared, so "required" fails -> 400
+    for (const field of ['title', 'author', 'year']) {
+      if (!(field in data)) book.set(field, undefined);
+    }
+    await book.save(); // the whole book is validated
+    await book.populate(AUTHOR_POPULATE);
+    return res.status(200).json(book);
+  } catch (err) {
+    return handleDbError(res, err);
   }
-
-  const result = validateBook(req.body);
-  if (!result.ok) {
-    return sendError(res, 400, result.error);
-  }
-  const data = result.value;
-
-  // excludeId = id: the book may keep its own title/author
-  if (await isDuplicate(data.title, data.author, id)) {
-    return sendError(res, 409, `A book titled "${data.title}" by ${data.author} already exists`);
-  }
-
-  const updated = await replaceBook(id, data);
-  return res.status(200).json(updated);
 });
 
-// PATCH /api/books/:id - change only the fields sent
+
+// PATCH /api/books/:id - change only the fields sent (find -> change -> save)
 app.patch('/api/books/:id', async (req, res) => {
-  const idResult = parseId(req.params.id);
-  if (!idResult.ok) {
-    return sendError(res, 400, idResult.error);
+  if (!isValidId(req.params.id)) {
+    return sendError(res, 400, `"${req.params.id}" is not a valid id`);
   }
-  const id = idResult.value;
-
-  const existing = await getBookById(id);
-  if (!existing) {
-    return sendError(res, 404, `Book with id ${id} not found`);
+  try {
+    const book = await Book.findById(req.params.id);
+    if (!book) {
+      return sendError(res, 404, `Book with id ${req.params.id} not found`);
+    }
+    const data = pickFields(req.body, BOOK_FIELDS);
+    const authorError = await checkAuthorExists(data.author);
+    if (authorError) {
+      return sendError(res, 400, authorError);
+    }
+    book.set(data);
+    await book.save(); // validates the WHOLE book, so the rating rule sees "read" too
+    await book.populate(AUTHOR_POPULATE);
+    return res.status(200).json(book);
+  } catch (err) {
+    return handleDbError(res, err);
   }
-
-  const picked = pickPatchFields(req.body);
-  if (!picked.ok) {
-    return sendError(res, 400, picked.error);
-  }
-
-  // Merge: existing values + changes (new object, existing book untouched)
-  const { id: _ignored, ...existingFields } = existing;
-  const merged = { ...existingFields, ...picked.value };
-
-  // The merged book must pass the same validation as a complete book
-  const result = validateBook(merged);
-  if (!result.ok) {
-    return sendError(res, 400, result.error);
-  }
-  const data = result.value;
-
-  if (await isDuplicate(data.title, data.author, id)) {
-    return sendError(res, 409, `A book titled "${data.title}" by ${data.author} already exists`);
-  }
-
-  const updated = await replaceBook(id, data);
-  return res.status(200).json(updated);
 });
 
 // DELETE /api/books/:id - delete a book
