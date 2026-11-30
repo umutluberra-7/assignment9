@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose'; // NEW
 import { Author } from './models/Author.js'; // NEW
-import { Book } from './models/Book.js'; // NEW
+import { Book, GENRES } from './models/Book.js';
 import { getBookById, addBook, isDuplicate, replaceBook, removeBook, queryBooks, getStats } from './booksStore.js';
 import { parseId, validateBook, pickPatchFields, parseListQuery } from './validate.js';
 
@@ -52,8 +52,8 @@ app.use((req, res, next) => {
   next();
 });
 
-// Only allow the full origin of the client. ('*' not)
-app.use(cors({ origin: CLIENT_ORIGIN }));
+// exposedHeaders: lets the browser (React client) read these response headers
+app.use(cors({ origin: CLIENT_ORIGIN, exposedHeaders: ['X-Total-Count', 'Location'] }));
 
 // To read JSON bodies, BEFORE THE ROUTES
 app.use(express.json());
@@ -143,16 +143,70 @@ const checkAuthorExists = async (authorId) => {
   return exists ? null : `author ${authorId} does not exist`;
 };
 
+// ---------- QUERY OPTIONS FOR GET /api/books ----------
+const SORT_FIELDS = ['title', 'year', 'rating', 'createdAt'];
+
+// Escape regex special characters so the user's text is matched literally
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Returns { error } or { filter, sort, limit, page }
+const parseBookQuery = (query) => {
+  for (const [key, value] of Object.entries(query)) {
+    if (Array.isArray(value)) return { error: `"${key}" may only be given once` };
+  }
+  const { genre, read, author, tag, q, sort = 'createdAt', order = 'asc', limit = '10', page = '1' } = query;
+  const filter = {};
+
+  if (genre !== undefined) {
+    if (!GENRES.includes(genre)) return { error: `genre must be one of: ${GENRES.join(', ')}` };
+    filter.genre = genre;
+  }
+  if (read !== undefined) {
+    if (read !== 'true' && read !== 'false') return { error: 'read must be true or false' };
+    filter.read = read === 'true';
+  }
+  if (author !== undefined) {
+    if (!isValidId(author)) return { error: `author "${author}" is not a valid id` };
+    filter.author = author;
+  }
+  if (tag !== undefined) {
+    if (tag.trim() === '') return { error: 'tag must not be empty' };
+    filter.tags = tag.trim().toLowerCase();
+  }
+  if (q !== undefined && q.trim() !== '') {
+    filter.title = { $regex: escapeRegex(q.trim()), $options: 'i' };
+  }
+  if (!SORT_FIELDS.includes(sort)) return { error: `sort must be one of: ${SORT_FIELDS.join(', ')}` };
+  if (order !== 'asc' && order !== 'desc') return { error: 'order must be asc or desc' };
+  if (!/^\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > 50) {
+    return { error: 'limit must be an integer from 1 to 50' };
+  }
+  if (!/^\d+$/.test(page) || Number(page) < 1) return { error: 'page must be an integer of at least 1' };
+
+  const direction = order === 'asc' ? 1 : -1;
+  return {
+    filter,
+    sort: { [sort]: direction, _id: direction }, // _id keeps the order stable between pages
+    limit: Number(limit),
+    page: Number(page),
+  };
+};
+
 
 // GET /api/books - list with query options
 app.get('/api/books', async (req, res) => {
-  const parsed = parseListQuery(req.query);
-  if (!parsed.ok) {
+  const parsed = parseBookQuery(req.query);
+  if (parsed.error) {
     return sendError(res, 400, parsed.error);
   }
-  const { total, items } = await queryBooks(parsed.value);
-  res.set('X-Total-Count', String(total)); // total matches before pagination
-  return res.status(200).json(items);
+  const { filter, sort, limit, page } = parsed;
+  // The page and the count run AT THE SAME TIME, with the SAME filter
+  const [books, total] = await Promise.all([
+    Book.find(filter).sort(sort).skip((page - 1) * limit).limit(limit).populate(AUTHOR_POPULATE),
+    Book.countDocuments(filter),
+  ]);
+  res.set('X-Total-Count', String(total)); // total matches before paging
+  return res.status(200).json(books);
 });
 
 // GET /api/books/:id - one book, author populated
