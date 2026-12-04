@@ -9,6 +9,16 @@ const PORT = process.env.PORT ?? 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173';
 const MONGODB_URI = process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/readinglist'; // NEW
 
+const JWT_SECRET = process.env.JWT_SECRET;
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN ?? '1h';
+
+// The server refuses to start without a strong secret: a short or missing
+// secret would let anyone forge tokens. Checked BEFORE connecting and listening.
+if (!JWT_SECRET || JWT_SECRET.length < 32) {
+  console.error('FATAL: JWT_SECRET is missing or shorter than 32 characters. Set it in server/.env (see .env.example).');
+  process.exit(1);
+}
+
 const app = express();
 
 // All errors have the shape { error: "message" }
