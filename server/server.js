@@ -3,6 +3,7 @@ import cors from 'cors';
 import mongoose from 'mongoose'; // NEW
 import { Author } from './models/Author.js'; // NEW
 import { Book, GENRES } from './models/Book.js';
+import { User } from './models/User.js';
 
 
 const PORT = process.env.PORT ?? 3000;
@@ -369,13 +370,13 @@ app.use((err, req, res, next) => {
 // NEW: connect to MongoDB BEFORE listening; exit if the database is not reachable
 try {
   await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 3000 });
-  await Promise.all([Author.init(), Book.init()]); // indexes ready before requests
+  // syncIndexes also DROPS indexes that are no longer in the schema (old book index)
+  await Promise.all([Author.syncIndexes(), Book.syncIndexes(), User.syncIndexes()]);
   console.log(`Connected to MongoDB at ${MONGODB_URI}`);
 } catch (err) {
   console.error(`Could not connect to MongoDB at ${MONGODB_URI}: ${err.message}`);
   process.exit(1);
 }
-
 app.listen(PORT, () => {
   console.log(`API running on http://localhost:${PORT} (allowed origin: ${CLIENT_ORIGIN})`);
 });
