@@ -8,7 +8,7 @@ import { requestLogger } from './middleware/logger.js';
 import { validateId } from './middleware/validateId.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-
+import { requireAuth } from './middleware/auth.js';
 
 const PORT = process.env.PORT ?? 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173';
@@ -129,6 +129,17 @@ app.post('/api/auth/login', async (req, res) => {
   return res.status(200).json({ token: signToken(user), user }); // toJSON removes the hash
 });
 
+
+// ---------- PROTECTED PREFIXES ----------
+// requireAuth is applied to whole path prefixes, so a route added later under
+// these paths is protected automatically. Public routes are registered ABOVE.
+app.use('/api/me', requireAuth);
+app.use('/api/books', requireAuth);
+app.use('/api/authors', requireAuth);
+app.use('/api/stats', requireAuth);
+
+// GET /api/me - the user the token belongs to
+app.get('/api/me', (req, res) => res.status(200).json(req.user));
 // ---------- AUTHORS ----------
 const AUTHOR_FIELDS = ['name', 'born'];
 
