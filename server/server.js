@@ -4,6 +4,7 @@ import mongoose from 'mongoose'; // NEW
 import { Author } from './models/Author.js'; // NEW
 import { Book, GENRES } from './models/Book.js';
 import { User } from './models/User.js';
+import { requestLogger } from './middleware/logger.js';
 
 
 const PORT = process.env.PORT ?? 3000;
@@ -55,13 +56,8 @@ const handleDbError = (res, err) => {
   }
   throw err;
 };
-
-// write every request to terminal
-app.use((req, res, next) => {
-  console.log(`${req.method} ${req.originalUrl}`);
-  next();
-});
-
+// 1. Logger first, so every request is logged (also 401s and preflights)
+app.use(requestLogger);
 // exposedHeaders: lets the browser (React client) read these response headers
 app.use(cors({ origin: CLIENT_ORIGIN, exposedHeaders: ['X-Total-Count', 'Location'] }));
 
