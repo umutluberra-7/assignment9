@@ -96,6 +96,38 @@ app.post('/api/auth/register', async (req, res) => {
   }
 });
 
+// Hash of a string nobody knows: compared when the email is unknown, so an
+// unknown email takes as long as a wrong password (no timing leak)
+const DUMMY_HASH = await bcrypt.hash('dummy-password-never-used', BCRYPT_COST);
+
+// Every 401 carries WWW-Authenticate: Bearer
+const sendUnauthorized = (res, message = 'Authentication required') => {
+  res.set('WWW-Authenticate', 'Bearer');
+  return sendError(res, 401, message);
+};
+
+// The payload holds ONLY the user id (sub) and the role
+const signToken = (user) =>
+  jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, {
+    algorithm: 'HS256',
+    expiresIn: JWT_EXPIRES_IN,
+  });
+
+// POST /api/auth/login - check the credentials and issue a token
+app.post('/api/auth/login', async (req, res) => {
+  const { email, password } = req.body ?? {};
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return sendError(res, 400, 'email and password are required and must be strings');
+  }
+  // Emails are stored in lower case, so lower-casing makes the comparison case-insensitive
+  const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+passwordHash');
+  // bcrypt.compare ALWAYS runs (with the dummy hash if the user does not exist)
+  const passwordOk = await bcrypt.compare(password, user ? user.passwordHash : DUMMY_HASH);
+  if (!user || !passwordOk) {
+    return sendUnauthorized(res, 'Invalid email or password'); // same answer for both cases
+  }
+  return res.status(200).json({ token: signToken(user), user }); // toJSON removes the hash
+});
 
 // ---------- AUTHORS ----------
 const AUTHOR_FIELDS = ['name', 'born'];
