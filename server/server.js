@@ -5,6 +5,7 @@ import { Author } from './models/Author.js'; // NEW
 import { Book, GENRES } from './models/Book.js';
 import { User } from './models/User.js';
 import { requestLogger } from './middleware/logger.js';
+import { validateId } from './middleware/validateId.js';
 
 
 const PORT = process.env.PORT ?? 3000;
@@ -75,10 +76,7 @@ app.get('/api/authors', async (req, res) => {
 });
 
 // GET /api/authors/:id - one author
-app.get('/api/authors/:id', async (req, res) => {
-  if (!isValidId(req.params.id)) {
-    return sendError(res, 400, `"${req.params.id}" is not a valid id`);
-  }
+app.get('/api/authors/:id', validateId, async (req, res) => { 
   const author = await Author.findById(req.params.id);
   if (!author) {
     return sendError(res, 404, `Author with id ${req.params.id} not found`);
@@ -99,10 +97,7 @@ app.post('/api/authors', async (req, res) => {
 });
 
 // PATCH /api/authors/:id - change only the fields sent (find -> change -> save)
-app.patch('/api/authors/:id', async (req, res) => {
-  if (!isValidId(req.params.id)) {
-    return sendError(res, 400, `"${req.params.id}" is not a valid id`);
-  }
+app.patch('/api/authors/:id', validateId, async (req, res) => {
   try {
     const author = await Author.findById(req.params.id);
     if (!author) {
@@ -117,10 +112,7 @@ app.patch('/api/authors/:id', async (req, res) => {
 });
 
 // DELETE /api/authors/:id - only an author who has no books
-app.delete('/api/authors/:id', async (req, res) => {
-  if (!isValidId(req.params.id)) {
-    return sendError(res, 400, `"${req.params.id}" is not a valid id`);
-  }
+app.delete('/api/authors/:id', validateId, async (req, res) => { 
   const author = await Author.findById(req.params.id);
   if (!author) {
     return sendError(res, 404, `Author with id ${req.params.id} not found`);
@@ -216,10 +208,7 @@ app.get('/api/books', async (req, res) => {
 });
 
 // GET /api/books/:id - one book, author populated
-app.get('/api/books/:id', async (req, res) => {
-  if (!isValidId(req.params.id)) {
-    return sendError(res, 400, `"${req.params.id}" is not a valid id`);
-  }
+app.get('/api/books/:id', validateId, async (req, res) => {
   const book = await Book.findById(req.params.id).populate(AUTHOR_POPULATE);
   if (!book) {
     return sendError(res, 404, `Book with id ${req.params.id} not found`);
@@ -246,10 +235,7 @@ app.post('/api/books', async (req, res) => {
 });
 
 // PUT /api/books/:id - replace a book with a complete body (find -> change -> save)
-app.put('/api/books/:id', async (req, res) => {
-  if (!isValidId(req.params.id)) {
-    return sendError(res, 400, `"${req.params.id}" is not a valid id`);
-  }
+app.put('/api/books/:id', validateId, async (req, res) => {
   try {
     const book = await Book.findById(req.params.id);
     if (!book) {
@@ -276,10 +262,7 @@ app.put('/api/books/:id', async (req, res) => {
 
 
 // PATCH /api/books/:id - change only the fields sent (find -> change -> save)
-app.patch('/api/books/:id', async (req, res) => {
-  if (!isValidId(req.params.id)) {
-    return sendError(res, 400, `"${req.params.id}" is not a valid id`);
-  }
+app.patch('/api/books/:id', validateId, async (req, res) => {
   try {
     const book = await Book.findById(req.params.id);
     if (!book) {
@@ -300,10 +283,7 @@ app.patch('/api/books/:id', async (req, res) => {
 });
 
 // DELETE /api/books/:id - delete a book
-app.delete('/api/books/:id', async (req, res) => {
-  if (!isValidId(req.params.id)) {
-    return sendError(res, 400, `"${req.params.id}" is not a valid id`);
-  }
+app.delete('/api/books/:id', validateId, async (req, res) => {
   const deleted = await Book.findByIdAndDelete(req.params.id);
   if (!deleted) {
     return sendError(res, 404, `Book with id ${req.params.id} not found`);
