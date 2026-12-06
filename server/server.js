@@ -6,6 +6,8 @@ import { Book, GENRES } from './models/Book.js';
 import { User } from './models/User.js';
 import { requestLogger } from './middleware/logger.js';
 import { validateId } from './middleware/validateId.js';
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 
 
 const PORT = process.env.PORT ?? 3000;
@@ -64,6 +66,35 @@ app.use(cors({ origin: CLIENT_ORIGIN, exposedHeaders: ['X-Total-Count', 'Locatio
 
 // To read JSON bodies, BEFORE THE ROUTES
 app.use(express.json());
+
+// ---------- AUTH (public routes, registered BEFORE any requireAuth) ----------
+const BCRYPT_COST = 12;
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_BYTES = 72; // bcrypt ignores everything after 72 bytes
+
+// POST /api/auth/register - anyone may create an account (always role "user")
+app.post('/api/auth/register', async (req, res) => {
+  const { email, password } = req.body ?? {};
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return sendError(res, 400, 'email and password are required and must be strings');
+  }
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return sendError(res, 400, `password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+  }
+  if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
+    return sendError(res, 400, `password must be at most ${MAX_PASSWORD_BYTES} bytes`);
+  }
+  try {
+    const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+    // Only email and hash are used: a "role" (or anything else) in the body is ignored
+    const user = new User({ email, passwordHash });
+    await user.save(); // duplicate email -> 11000 from the unique index -> 409
+    res.location('/api/me');
+    return res.status(201).json(user);
+  } catch (err) {
+    return handleDbError(res, err);
+  }
+});
 
 
 // ---------- AUTHORS ----------
