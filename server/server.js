@@ -265,13 +265,15 @@ const parseBookQuery = (query) => {
 };
 
 
-// GET /api/books - list with query options
+// GET /api/books - list with query options (only the caller's books)
 app.get('/api/books', async (req, res) => {
   const parsed = parseBookQuery(req.query);
   if (parsed.error) {
     return sendError(res, 400, parsed.error);
   }
-  const { filter, sort, limit, page } = parsed;
+  const { sort, limit, page } = parsed;
+  // The owner is ALWAYS part of the filter: a user only ever sees their own books
+  const filter = { ...parsed.filter, owner: req.user._id };
   // The page and the count run AT THE SAME TIME, with the SAME filter
   const [books, total] = await Promise.all([
     Book.find(filter).sort(sort).skip((page - 1) * limit).limit(limit).populate(AUTHOR_POPULATE),
@@ -283,7 +285,8 @@ app.get('/api/books', async (req, res) => {
 
 // GET /api/books/:id - one book, author populated
 app.get('/api/books/:id', validateId, async (req, res) => {
-  const book = await Book.findById(req.params.id).populate(AUTHOR_POPULATE);
+  // Another user's book is "not found": the client cannot tell the two cases apart
+  const book = await Book.findOne({ _id: req.params.id, owner: req.user._id }).populate(AUTHOR_POPULATE);
   if (!book) {
     return sendError(res, 404, `Book with id ${req.params.id} not found`);
   }
@@ -298,7 +301,8 @@ app.post('/api/books', async (req, res) => {
     if (authorError) {
       return sendError(res, 400, authorError);
     }
-    const book = new Book(data);
+    // The owner comes from the token; an "owner" in the body is never copied (not in BOOK_FIELDS)
+    const book = new Book({ ...data, owner: req.user._id });
     await book.save(); // schema validation + unique index (11000 -> 409)
     await book.populate(AUTHOR_POPULATE);
     res.location(`/api/books/${book.id}`);
@@ -311,7 +315,7 @@ app.post('/api/books', async (req, res) => {
 // PUT /api/books/:id - replace a book with a complete body (find -> change -> save)
 app.put('/api/books/:id', validateId, async (req, res) => {
   try {
-    const book = await Book.findById(req.params.id);
+    const book = await Book.findOne({ _id: req.params.id, owner: req.user._id });
     if (!book) {
       return sendError(res, 404, `Book with id ${req.params.id} not found`);
     }
@@ -338,7 +342,7 @@ app.put('/api/books/:id', validateId, async (req, res) => {
 // PATCH /api/books/:id - change only the fields sent (find -> change -> save)
 app.patch('/api/books/:id', validateId, async (req, res) => {
   try {
-    const book = await Book.findById(req.params.id);
+    const book = await Book.findOne({ _id: req.params.id, owner: req.user._id });
     if (!book) {
       return sendError(res, 404, `Book with id ${req.params.id} not found`);
     }
@@ -358,16 +362,17 @@ app.patch('/api/books/:id', validateId, async (req, res) => {
 
 // DELETE /api/books/:id - delete a book
 app.delete('/api/books/:id', validateId, async (req, res) => {
-  const deleted = await Book.findByIdAndDelete(req.params.id);
+  const deleted = await Book.findOneAndDelete({ _id: req.params.id, owner: req.user._id });
   if (!deleted) {
     return sendError(res, 404, `Book with id ${req.params.id} not found`);
   }
   return res.status(204).end(); // 204: status only, no body
 });
-// GET /api/stats - computed by the database on every request ($group)
+// GET /api/stats - computed by the database from the CALLER'S OWN books ($match + $group)
 app.get('/api/stats', async (req, res) => {
   const [totalsResult, genreResult] = await Promise.all([
     Book.aggregate([
+      { $match: { owner: req.user._id } }, // only the caller's books
       {
         $group: {
           _id: null,
@@ -378,6 +383,7 @@ app.get('/api/stats', async (req, res) => {
       },
     ]),
     Book.aggregate([
+      { $match: { owner: req.user._id } }, // only the caller's books
       { $group: { _id: '$genre', count: { $sum: 1 } } },
       { $sort: { _id: 1 } },
     ]),
