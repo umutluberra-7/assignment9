@@ -17,6 +17,11 @@ const bookSchema = new mongoose.Schema(
       ref: 'Author',
       required: [true, 'author is required'],
     },
+    owner: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'owner is required'],
+    },
     year: {
       type: Number,
       required: [true, 'year is required'],
@@ -81,10 +86,11 @@ const bookSchema = new mongoose.Schema(
   }
 );
 
-// Same title + same author is a duplicate.
+// Unique PER OWNER: the same title + author may exist for two different users,
+// but not twice for the same user.
 // The collation (strength 2) makes the title comparison case-insensitive.
 bookSchema.index(
-  { title: 1, author: 1 },
+  { owner: 1, title: 1, author: 1 },
   { unique: true, collation: { locale: 'en', strength: 2 } }
 );
 

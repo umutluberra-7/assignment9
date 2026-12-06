@@ -50,7 +50,7 @@ const handleDbError = (res, err) => {
     return sendError(res, 400, `Invalid value for ${err.path}`);
   }
   if (err.code === 11000) {
-    const fields = Object.keys(err.keyValue ?? {}).join(' and ');
+    const fields = Object.keys(err.keyValue ?? {}).filter((f) => f !== 'owner').join(' and ');
     return sendError(res, 409, `A record with the same ${fields} already exists`);
   }
   throw err;
