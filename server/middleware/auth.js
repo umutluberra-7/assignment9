@@ -43,3 +43,12 @@ export const requireAuth = async (req, res, next) => {
     return next(err); // a database error is NOT a 401
   }
 };
+// A FUNCTION THAT RETURNS A MIDDLEWARE: requireRole('admin') -> (req, res, next) => ...
+// Must run AFTER requireAuth, because it reads req.user.
+// 403: we know who you are (authenticated), but your role may not do this.
+export const requireRole = (...roles) => (req, res, next) => {
+  if (!roles.includes(req.user.role)) {
+    return res.status(403).json({ error: `This action requires the role: ${roles.join(' or ')}` });
+  }
+  return next();
+};

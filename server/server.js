@@ -8,7 +8,7 @@ import { requestLogger } from './middleware/logger.js';
 import { validateId } from './middleware/validateId.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import { requireAuth } from './middleware/auth.js';
+import { requireAuth, requireRole } from './middleware/auth.js';
 
 const PORT = process.env.PORT ?? 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173';
@@ -171,7 +171,7 @@ app.post('/api/authors', async (req, res) => {
 });
 
 // PATCH /api/authors/:id - change only the fields sent (find -> change -> save)
-app.patch('/api/authors/:id', validateId, async (req, res) => {
+app.patch('/api/authors/:id', requireRole('admin'), validateId, async (req, res) => {
   try {
     const author = await Author.findById(req.params.id);
     if (!author) {
@@ -186,7 +186,7 @@ app.patch('/api/authors/:id', validateId, async (req, res) => {
 });
 
 // DELETE /api/authors/:id - only an author who has no books
-app.delete('/api/authors/:id', validateId, async (req, res) => { 
+app.delete('/api/authors/:id', requireRole('admin'), validateId, async (req, res) => { 
   const author = await Author.findById(req.params.id);
   if (!author) {
     return sendError(res, 404, `Author with id ${req.params.id} not found`);
