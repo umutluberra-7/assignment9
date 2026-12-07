@@ -8,11 +8,13 @@ import StatsPanel from '../components/StatsPanel.jsx';
 import AuthorPanel from '../components/AuthorPanel.jsx';
 import Pager from '../components/Pager.jsx';
 import ErrorMessage from '../components/ErrorMessage.jsx';
+import { useAuth } from '../AuthContext.jsx';
 
 const INITIAL_FILTERS = { q: '', genre: '', read: '', author: '', sort: '', order: 'asc' };
 const PAGE_SIZE = 5;
 
 export default function BooksPage() {
+  const { user, logout } = useAuth();
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
   const [books, setBooks] = useState([]);
@@ -177,6 +179,10 @@ export default function BooksPage() {
   return (
     <div className="app">
       <h1>📚 Reading List</h1>
+      <div className="card session">
+        Signed in as <strong>{user.email}</strong> ({user.role}){' '}
+        <button type="button" onClick={logout}>Log out</button>
+      </div>
       <StatsPanel stats={stats} error={statsError} />
       <div className="layout">
         <main>

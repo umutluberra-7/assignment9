@@ -4,7 +4,7 @@ import { useAuth } from '../AuthContext.jsx';
 import ErrorMessage from '../components/ErrorMessage.jsx';
 
 export default function LoginPage() {
-  const { user, login, register } = useAuth();
+  const { user, login, register, notice } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -16,9 +16,7 @@ export default function LoginPage() {
 
   // Where to go after logging in: the page the visitor originally asked for
   const from = location.state?.from ?? '/';
-  // A short message passed by the app, e.g. "Your session has expired"
-  const notice = location.state?.notice;
-
+  
   if (user) return <Navigate to={from} replace />;
 
   async function handleSubmit(event) {
