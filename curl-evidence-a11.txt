@@ -1,0 +1,311 @@
+
+==================================================================
+### 1. 201 Register (the response contains no passwordHash)
+==================================================================
+HTTP/1.1 201 Created
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Location: /api/me
+Content-Type: application/json; charset=utf-8
+Content-Length: 153
+ETag: W/"99-VQmiiCKGi/g9dZ6lo4VbM0iHBJU"
+Date: Mon, 07 Dec 2026 15:42:02 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"email":"carol@example.com","role":"user","createdAt":"2026-12-07T15:42:02.476Z","updatedAt":"2026-12-07T15:42:02.476Z","id":"6b16d3ca38b75db5e5699568"}
+==================================================================
+### 2. 201 Register with "role":"admin" in the body -> still a normal user
+==================================================================
+HTTP/1.1 201 Created
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Location: /api/me
+Content-Type: application/json; charset=utf-8
+Content-Length: 152
+ETag: W/"98-/M2vQYFoDNnklkFEOOYTvUatidY"
+Date: Mon, 07 Dec 2026 15:42:02 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"email":"dave@example.com","role":"user","createdAt":"2026-12-07T15:42:02.933Z","updatedAt":"2026-12-07T15:42:02.933Z","id":"6b16d3ca38b75db5e5699569"}
+==================================================================
+### 3. 409 Duplicate email (from the unique index)
+==================================================================
+HTTP/1.1 409 Conflict
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 55
+ETag: W/"37-uvtSUE4YzkNk4uHdI8qU42HDwLI"
+Date: Mon, 07 Dec 2026 15:42:03 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"A record with the same email already exists"}
+==================================================================
+### 4. 400 Invalid email
+==================================================================
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 79
+ETag: W/"4f-eZqF39T4o8KHu4Lh3r8Zw1nvHKw"
+Date: Mon, 07 Dec 2026 15:42:03 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Validation failed","details":["email must be a valid email address"]}
+==================================================================
+### 5. 400 Password too short
+==================================================================
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 50
+ETag: W/"32-y9k1mIJNpTXmeqLFYmQC47P58VE"
+Date: Mon, 07 Dec 2026 15:42:03 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"password must be at least 8 characters"}
+==================================================================
+### 6. 200 Login (email in upper case: compared case-insensitively)
+==================================================================
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 364
+ETag: W/"16c-qoNuTNS6J0T9vzxesS5lJNUSybY"
+Date: Mon, 07 Dec 2026 15:42:04 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjE2ZDNjYTM4Yjc1ZGI1ZTU2OTk1NjgiLCJyb2xlIjoidXNlciIsImlhdCI6MTc5NjY1ODEyNCwiZXhwIjoxNzk2NjYxNzI0fQ.f_YNtrw_z-Q-Ht-pCGYKGC1phOdM4xaJNWrT4a9aXDw","user":{"email":"carol@example.com","role":"user","createdAt":"2026-12-07T15:42:02.476Z","updatedAt":"2026-12-07T15:42:02.476Z","id":"6b16d3ca38b75db5e5699568"}}
+==================================================================
+### 7. 401 Login with a wrong password
+==================================================================
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 37
+ETag: W/"25-3YG4LRpklFolV4uVOnUIRm2hZA0"
+Date: Mon, 07 Dec 2026 15:42:04 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Invalid email or password"}
+==================================================================
+### 8. 401 Login with an unknown email (identical to 7)
+==================================================================
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 37
+ETag: W/"25-3YG4LRpklFolV4uVOnUIRm2hZA0"
+Date: Mon, 07 Dec 2026 15:42:05 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Invalid email or password"}
+==================================================================
+### 9. 200 GET /api/me with a token
+==================================================================
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 153
+ETag: W/"99-/fgcKwZj4oKydcGAGFW1DYcbjsw"
+Date: Mon, 07 Dec 2026 15:42:05 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"email":"alice@example.com","role":"user","createdAt":"2026-12-07T15:41:59.480Z","updatedAt":"2026-12-07T15:41:59.480Z","id":"6b16d3c72b1cbeba4e92d714"}
+==================================================================
+### 10. 401 GET /api/me without a token
+==================================================================
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 35
+ETag: W/"23-5acMW0iwqotvKDNixkkFKwa08HY"
+Date: Mon, 07 Dec 2026 15:42:05 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Authentication required"}
+==================================================================
+### 11. 401 Tampered token (payload role changed to admin, old signature) used to delete an author
+==================================================================
+Tampered payload: {"sub":"6b16d3c72b1cbeba4e92d714","role":"admin","iat":1796658120,"exp":1796661720}
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 35
+ETag: W/"23-5acMW0iwqotvKDNixkkFKwa08HY"
+Date: Mon, 07 Dec 2026 15:42:05 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Authentication required"}
+==================================================================
+### 12. 401 Expired token (signed with expiresIn '1s', sent 2 seconds later)
+==================================================================
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 35
+ETag: W/"23-5acMW0iwqotvKDNixkkFKwa08HY"
+Date: Mon, 07 Dec 2026 15:42:07 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Authentication required"}
+==================================================================
+### 13. 404 Bob asks for one of Alice's books
+==================================================================
+HTTP/1.1 404 Not Found
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 59
+ETag: W/"3b-YgfuDDzbummUm3Yk6Z1VMwUIO8Q"
+Date: Mon, 07 Dec 2026 15:42:07 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Book with id 6b16d3c72b1cbeba4e92d71c not found"}
+==================================================================
+### 14. 201 Alice creates a book with Bob's id as "owner" -> owner is Alice (6b16d3c72b1cbeba4e92d714)
+==================================================================
+HTTP/1.1 201 Created
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Location: /api/books/6b16d3cf38b75db5e569956c
+Content-Type: application/json; charset=utf-8
+Content-Length: 300
+ETag: W/"12c-ZfXnwK5OpgJRwP9LXyuV8JckdG0"
+Date: Mon, 07 Dec 2026 15:42:07 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"title":"Dune Messiah","author":{"name":"Frank Herbert","id":"6b16d3c72b1cbeba4e92d717"},"owner":"6b16d3c72b1cbeba4e92d714","year":1969,"genre":"other","read":false,"rating":null,"tags":[],"createdAt":"2026-12-07T15:42:07.522Z","updatedAt":"2026-12-07T15:42:07.522Z","id":"6b16d3cf38b75db5e569956c"}
+==================================================================
+### 15. 403 Normal user (Alice) deletes an author
+==================================================================
+HTTP/1.1 403 Forbidden
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 48
+ETag: W/"30-7V18oP1GwcTFPdXqJQNtLe8wFAY"
+Date: Mon, 07 Dec 2026 15:42:07 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"This action requires the role: admin"}
+==================================================================
+### 16. 409 Administrator deletes an author who still has books (of any user)
+==================================================================
+HTTP/1.1 409 Conflict
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 66
+ETag: W/"42-Zhe0TnHRUhK3+E0/3f4jzVGZ96s"
+Date: Mon, 07 Dec 2026 15:42:07 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Cannot delete Frank Herbert: they still have 4 book(s)"}
+==================================================================
+### 17. 204 Administrator deletes an author without books
+==================================================================
+HTTP/1.1 204 No Content
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Date: Mon, 07 Dec 2026 15:42:07 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+
+==================================================================
+### 18. 200 GET /api/stats for Alice
+==================================================================
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 109
+ETag: W/"6d-t+/Q+RQXuNup6n+h9crwbJrXsmw"
+Date: Mon, 07 Dec 2026 15:42:07 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"total":6,"read":4,"unread":2,"averageRating":4.5,"byGenre":{"fantasy":2,"fiction":2,"other":1,"science":1}}
+==================================================================
+### 19. 200 GET /api/stats for Bob (different result)
+==================================================================
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 97
+ETag: W/"61-M9AaM9KcuIEYeU3kCe+h7kY6uA0"
+Date: Mon, 07 Dec 2026 15:42:07 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"total":5,"read":1,"unread":4,"averageRating":3,"byGenre":{"fiction":2,"history":2,"science":1}}
