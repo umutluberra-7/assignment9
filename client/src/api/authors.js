@@ -7,3 +7,6 @@ export const createAuthor = (author) =>
 
 export const deleteAuthor = (id) =>
   request(`/api/authors/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+export const updateAuthor = (id, changes) =>
+  request(`/api/authors/${encodeURIComponent(id)}`, { method: 'PATCH', body: changes });

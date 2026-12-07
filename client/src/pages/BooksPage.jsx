@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getBooks, getStats, createBook, replaceBook, updateBook, deleteBook } from '../api/books.js';
-import { getAuthors, createAuthor, deleteAuthor } from '../api/authors.js';
+import { getAuthors, createAuthor, updateAuthor, deleteAuthor } from '../api/authors.js';
 import Filters from '../components/Filters.jsx';
 import BookList from '../components/BookList.jsx';
 import BookForm from '../components/BookForm.jsx';
@@ -169,7 +169,11 @@ export default function BooksPage() {
     await createAuthor(author);
     setAuthorsVersion((v) => v + 1);
   }
-
+  async function handleUpdateAuthor(author, changes) {
+    await updateAuthor(author.id, changes); // throws on 403, AuthorPanel shows the message
+    setAuthorsVersion((v) => v + 1);
+    setListVersion((v) => v + 1); // books show the author's name
+  }
   async function handleDeleteAuthor(author) {
     await deleteAuthor(author.id); // throws on 409, AuthorPanel shows the message
     setAuthorsVersion((v) => v + 1);
@@ -207,7 +211,13 @@ export default function BooksPage() {
             <BookForm key="new" book={null} authors={authors} onSubmit={handleCreate} />
           )}
           {authorsError && <p className="card error">Authors: {authorsError}</p>}
-          <AuthorPanel authors={authors} onCreate={handleCreateAuthor} onDelete={handleDeleteAuthor} />
+          <AuthorPanel
+            authors={authors}
+            canManage={user.role === 'admin'}
+            onCreate={handleCreateAuthor}
+            onUpdate={handleUpdateAuthor}
+            onDelete={handleDeleteAuthor}
+          />
         </aside>
       </div>
     </div>

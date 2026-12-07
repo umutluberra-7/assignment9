@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import ErrorMessage from './ErrorMessage.jsx';
 
-// Add an author, or delete one (the server answers 409 if they still have books)
-export default function AuthorPanel({ authors, onCreate, onDelete }) {
+// Add an author (any user). Rename or delete one (admins only: canManage).
+// Hiding the buttons only MIRRORS the server's rule: if a non-admin request
+// is sent anyway, the server answers 403 and its message is shown here.
+export default function AuthorPanel({ authors, canManage, onCreate, onUpdate, onDelete }) {
   const [name, setName] = useState('');
   const [born, setBorn] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -24,17 +26,28 @@ export default function AuthorPanel({ authors, onCreate, onDelete }) {
     }
   }
 
-  async function handleDelete(author) {
-    if (!window.confirm(`Delete author “${author.name}”?`)) return;
+  // Runs one admin action on one author; the server's error (403, 409, 400) is shown
+  async function runAction(author, action) {
     setError(null);
     setBusyId(author.id);
     try {
-      await onDelete(author);
+      await action();
     } catch (err) {
-      setError(err); // e.g. 409: the author still has books
+      setError(err);
     } finally {
       setBusyId(null);
     }
+  }
+
+  function handleRename(author) {
+    const newName = window.prompt('New name for this author:', author.name);
+    if (newName === null || newName.trim() === '' || newName === author.name) return;
+    runAction(author, () => onUpdate(author, { name: newName }));
+  }
+
+  function handleDelete(author) {
+    if (!window.confirm(`Delete author “${author.name}”?`)) return;
+    runAction(author, () => onDelete(author)); // e.g. 409: the author still has books
   }
 
   return (
@@ -50,9 +63,16 @@ export default function AuthorPanel({ authors, onCreate, onDelete }) {
         {authors.map((a) => (
           <li key={a.id}>
             <span>{a.name}{a.born ? ` (${a.born})` : ''}</span>
-            <button type="button" className="danger" disabled={busyId === a.id} onClick={() => handleDelete(a)}>
-              Delete
-            </button>
+            {canManage && (
+              <span>
+                <button type="button" disabled={busyId === a.id} onClick={() => handleRename(a)}>
+                  Rename
+                </button>{' '}
+                <button type="button" className="danger" disabled={busyId === a.id} onClick={() => handleDelete(a)}>
+                  Delete
+                </button>
+              </span>
+            )}
           </li>
         ))}
       </ul>
